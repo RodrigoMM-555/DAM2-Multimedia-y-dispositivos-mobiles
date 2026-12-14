@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AppTiempo</string>
+    <string name="loading">Cargando previsión…</string>
+    <string name="refresh">Actualizar</string>
+    <string name="retry">Reintentar</string>
+    <string name="error_generic">No se ha podido cargar la previsión.</string>
+    <string name="empty_forecast">No hay datos de previsión.</string>
+    <string name="today">Hoy</string>
+    <string name="temperatures">Máx %1$d° · Mín %2$d°</string>
+    <string name="rain">Probabilidad de lluvia: %1$d %%</string>
+    <string name="sky_sunny">☀️ Soleado</string>
+    <string name="sky_partly_cloudy">⛅ Parcialmente nuboso</string>
+    <string name="sky_cloudy">☁️ Nublado</string>
+    <string name="sky_rainy">🌧️ Lluvia</string>
+</resources>

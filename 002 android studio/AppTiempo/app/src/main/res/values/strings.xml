@@ -1,3 +1,15 @@
 <resources>
     <string name="app_name">AppTiempo</string>
+    <string name="loading">Loading forecast…</string>
+    <string name="refresh">Refresh</string>
+    <string name="retry">Retry</string>
+    <string name="error_generic">Could not load the forecast.</string>
+    <string name="empty_forecast">There is no forecast data.</string>
+    <string name="today">Today</string>
+    <string name="temperatures">Max %1$d° · Min %2$d°</string>
+    <string name="rain">Chance of rain: %1$d %%</string>
+    <string name="sky_sunny">☀️ Sunny</string>
+    <string name="sky_partly_cloudy">⛅ Partly cloudy</string>
+    <string name="sky_cloudy">☁️ Cloudy</string>
+    <string name="sky_rainy">🌧️ Rainy</string>
 </resources>
