@@ -1,36 +1,54 @@
 package com.rodrigomm.apptiempo.data
 
-import com.rodrigomm.apptiempo.data.model.DailyForecast
+import com.google.gson.JsonParseException
+import com.rodrigomm.apptiempo.data.model.City
 import com.rodrigomm.apptiempo.data.model.Forecast
-import com.rodrigomm.apptiempo.data.model.SkyState
+import com.rodrigomm.apptiempo.data.remote.GeocodingApi
+import com.rodrigomm.apptiempo.data.remote.OpenMeteoApi
+import com.rodrigomm.apptiempo.data.remote.OpenMeteoClient
 import java.io.IOException
-import java.time.LocalDate
-import kotlinx.coroutines.delay
+import java.net.SocketTimeoutException
+import java.time.format.DateTimeParseException
+import java.util.Locale
+import retrofit2.HttpException
 
-class WeatherRepository {
+class WeatherRepository(
+    private val api: OpenMeteoApi = OpenMeteoClient.api,
+    private val geocodingApi: GeocodingApi = OpenMeteoClient.geocodingApi
+) {
 
-    private var calls = 0
-
-    // Datos falsos. Cada llamada rota: éxito -> vacío -> error
-    suspend fun getForecast(): Forecast? {
-        delay(1500)
-        return when (calls++ % 3) {
-            0 -> fakeForecast()
-            1 -> null
-            else -> throw IOException("Error simulado")
+    // null = la API respondió bien pero sin datos (estado Empty).
+    suspend fun getForecast(latitude: Double, longitude: Double, place: String?): Forecast? =
+        request {
+            api.getDailyForecast(latitude = latitude, longitude = longitude)
+                .toForecast(place)
         }
-    }
 
-    private fun fakeForecast(): Forecast {
-        val today = LocalDate.now()
-        return Forecast(
-            place = "Madrid",
-            days = listOf(
-                DailyForecast(today, 21.0, 12.0, 10, SkyState.PARTLY_CLOUDY),
-                DailyForecast(today.plusDays(1), 17.0, 11.0, 80, SkyState.RAINY),
-                DailyForecast(today.plusDays(2), 15.0, 9.0, 60, SkyState.CLOUDY),
-                DailyForecast(today.plusDays(3), 19.0, 10.0, 5, SkyState.SUNNY)
-            )
-        )
+    // null = ninguna ciudad con ese nombre.
+    suspend fun findCity(name: String): City? =
+        request {
+            geocodingApi.search(name = name, language = Locale.getDefault().language)
+                .results
+                ?.firstOrNull()
+                ?.toCity()
+        }
+
+    // Traduce los fallos de red a las excepciones propias (paso 3).
+    // El orden importa: SocketTimeoutException es una IOException.
+    // CancellationException no se captura: debe seguir subiendo.
+    private suspend fun <T> request(block: suspend () -> T): T {
+        try {
+            return block()
+        } catch (e: HttpException) {
+            throw WeatherException.Server(e.code())
+        } catch (e: JsonParseException) {
+            throw WeatherException.MalformedResponse(e)
+        } catch (e: DateTimeParseException) {
+            throw WeatherException.MalformedResponse(e)
+        } catch (e: SocketTimeoutException) {
+            throw WeatherException.Timeout(e)
+        } catch (e: IOException) {
+            throw WeatherException.NoConnection(e)
+        }
     }
 }

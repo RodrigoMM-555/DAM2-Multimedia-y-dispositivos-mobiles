@@ -13,6 +13,6 @@ data class DailyForecast(
 )
 
 data class Forecast(
-    val place: String,
+    val place: String?,
     val days: List<DailyForecast>
 )
