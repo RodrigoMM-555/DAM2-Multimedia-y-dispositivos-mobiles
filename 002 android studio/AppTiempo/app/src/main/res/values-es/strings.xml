@@ -6,7 +6,6 @@
     <string name="retry">Reintentar</string>
     <string name="error_generic">No se ha podido cargar la previsión.</string>
     <string name="today">Hoy</string>
-    <string name="temperatures">Máx %1$d° · Mín %2$d°</string>
     <string name="rain">Probabilidad de lluvia: %1$d %%</string>
     <string name="sky_sunny">☀️ Soleado</string>
     <string name="sky_partly_cloudy">⛅ Parcialmente nuboso</string>
@@ -33,10 +32,21 @@
     <string name="share_button">Compartir</string>
     <string name="map_button">Ver en el mapa</string>
     <string name="share_chooser_title">Compartir previsión</string>
-    <string name="share_summary">El tiempo hoy en %1$s: %2$s, máx. %3$d°, mín. %4$d°, probabilidad de lluvia %5$d %%.</string>
     <string name="share_my_area">mi zona</string>
     <string name="map_not_available">No hay ninguna app de mapas en este dispositivo.</string>
     <string name="open_settings">Abrir ajustes de la app</string>
     <string name="location_denied_forever">El permiso de ubicación está bloqueado. Actívalo en los ajustes de la app o busca una ciudad.</string>
     <string name="shake_hint">Agita para actualizar</string>
+    <string name="saved_data_notice">Mostrando datos guardados. Pueden no estar actualizados.</string>
+    <string name="enable_rain_alert">Activar aviso de lluvia</string>
+    <string name="rain_alert_dialog_title">Aviso de lluvia</string>
+    <string name="rain_alert_dialog_text">AppTiempo puede avisarte cuando mañana sea probable que llueva, aunque la app esté cerrada. Para eso necesita permiso para mostrar notificaciones.</string>
+    <string name="rain_alert_denied">Sin el permiso no recibirás avisos de lluvia.</string>
+    <string name="notification_channel_name">Avisos de lluvia</string>
+    <string name="notification_title">Mañana lloverá</string>
+    <string name="notification_text">Probabilidad de lluvia mañana en %1$s: %2$d %%. Coge el paraguas.</string>
+    <string name="temperatures">Máx %1$d%3$s · Mín %2$d%3$s</string>
+    <string name="share_summary">El tiempo hoy en %1$s: %2$s, máx. %3$d%6$s, mín. %4$d%6$s, probabilidad de lluvia %5$d %%.</string>
+    <string name="unit_celsius">°C</string>
+    <string name="unit_fahrenheit">°F</string>
 </resources>

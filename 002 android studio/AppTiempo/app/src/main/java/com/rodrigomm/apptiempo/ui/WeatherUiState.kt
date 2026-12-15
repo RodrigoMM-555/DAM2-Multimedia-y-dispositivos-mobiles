@@ -12,7 +12,9 @@ sealed interface WeatherUiState {
     data class Success(
         val forecast: Forecast,
         val latitude: Double,
-        val longitude: Double
+        val longitude: Double,
+        // true = la red ha fallado y se muestran datos guardados que pueden estar desfasados
+        val fromCache: Boolean = false
     ) : WeatherUiState
     data class Error(val type: ErrorType) : WeatherUiState
     data object Empty : WeatherUiState

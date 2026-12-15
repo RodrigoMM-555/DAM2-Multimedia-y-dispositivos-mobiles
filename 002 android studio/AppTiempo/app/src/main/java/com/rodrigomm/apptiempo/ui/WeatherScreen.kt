@@ -1,6 +1,7 @@
 package com.rodrigomm.apptiempo.ui
 
 import android.Manifest
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
@@ -17,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -39,16 +41,19 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rodrigomm.apptiempo.R
 import com.rodrigomm.apptiempo.data.model.Forecast
 import com.rodrigomm.apptiempo.data.model.SkyState
+import com.rodrigomm.apptiempo.data.model.TemperatureUnit
+import com.rodrigomm.apptiempo.work.hasNotificationPermission
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
 @Composable
 fun WeatherScreen(
     modifier: Modifier = Modifier,
-    viewModel: WeatherViewModel = viewModel()
+    viewModel: WeatherViewModel = viewModel(factory = weatherViewModelFactory)
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val searchError by viewModel.searchError.collectAsStateWithLifecycle()
+    val units by viewModel.units.collectAsStateWithLifecycle()
     val shakeAvailable = rememberShakeToRefresh(onShake = viewModel::load)
 
     Column(
@@ -65,6 +70,8 @@ fun WeatherScreen(
             onSearch = viewModel::search
         )
         LocationSection(onLocation = viewModel::useLocation)
+        RainAlertSection()
+        UnitsSelector(selected = units, onSelect = viewModel::setUnits)
 
         when (val current = state) {
             WeatherUiState.Loading -> {
@@ -72,8 +79,14 @@ fun WeatherScreen(
                 Text(stringResource(R.string.loading))
             }
             is WeatherUiState.Success -> {
-                ForecastContent(current.forecast)
-                ActionButtons(current.forecast, current.latitude, current.longitude)
+                if (current.fromCache) {
+                    Text(
+                        stringResource(R.string.saved_data_notice),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                ForecastContent(current.forecast, units)
+                ActionButtons(current.forecast, current.latitude, current.longitude, units)
                 Button(onClick = viewModel::load) {
                     Text(stringResource(R.string.refresh))
                 }
@@ -81,6 +94,7 @@ fun WeatherScreen(
             is WeatherUiState.Error -> Message(current.type.message(), viewModel::load)
             WeatherUiState.Empty -> Message(R.string.empty_forecast, viewModel::load)
         }
+
         if (shakeAvailable) {
             Text(
                 stringResource(R.string.shake_hint),
@@ -114,6 +128,22 @@ private fun SearchSection(
     )
     Button(onClick = { onSearch(query) }) {
         Text(stringResource(R.string.search_button))
+    }
+}
+
+@Composable
+private fun UnitsSelector(selected: TemperatureUnit, onSelect: (TemperatureUnit) -> Unit) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        TemperatureUnit.entries.forEach { unit ->
+            FilterChip(
+                selected = unit == selected,
+                onClick = { onSelect(unit) },
+                label = { Text(stringResource(unit.symbolRes())) }
+            )
+        }
     }
 }
 
@@ -207,6 +237,58 @@ private fun LocationSection(onLocation: (Double, Double) -> Unit) {
     }
 }
 
+// Solo aparece en Android 13 o superior y mientras falte el permiso de notificaciones.
+@Composable
+private fun RainAlertSection() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+
+    val context = LocalContext.current
+    var granted by remember { mutableStateOf(hasNotificationPermission(context)) }
+    var showExplanation by rememberSaveable { mutableStateOf(false) }
+    var denied by rememberSaveable { mutableStateOf(false) }
+
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        granted = isGranted
+        denied = !isGranted
+    }
+
+    if (granted) return
+
+    Button(onClick = { showExplanation = true }) {
+        Text(stringResource(R.string.enable_rain_alert))
+    }
+
+    if (denied) {
+        Text(
+            stringResource(R.string.rain_alert_denied),
+            style = MaterialTheme.typography.bodySmall
+        )
+    }
+
+    if (showExplanation) {
+        AlertDialog(
+            onDismissRequest = { showExplanation = false },
+            title = { Text(stringResource(R.string.rain_alert_dialog_title)) },
+            text = { Text(stringResource(R.string.rain_alert_dialog_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showExplanation = false
+                    launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }) {
+                    Text(stringResource(R.string.location_continue))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExplanation = false }) {
+                    Text(stringResource(R.string.location_not_now))
+                }
+            }
+        )
+    }
+}
+
 @Composable
 private fun Message(@StringRes text: Int, onRetry: () -> Unit) {
     Text(stringResource(text))
@@ -216,9 +298,10 @@ private fun Message(@StringRes text: Int, onRetry: () -> Unit) {
 }
 
 @Composable
-private fun ForecastContent(forecast: Forecast) {
+private fun ForecastContent(forecast: Forecast, unit: TemperatureUnit) {
     val locale = LocalConfiguration.current.locales[0]
     val dayFormat = DateTimeFormatter.ofPattern("EEEE", locale)
+    val symbol = stringResource(unit.symbolRes())
 
     Text(
         forecast.place ?: stringResource(R.string.my_location),
@@ -236,8 +319,9 @@ private fun ForecastContent(forecast: Forecast) {
             Text(
                 stringResource(
                     R.string.temperatures,
-                    day.maxTemperature.roundToInt(),
-                    day.minTemperature.roundToInt()
+                    day.maxTemperature.inUnit(unit).roundToInt(),
+                    day.minTemperature.inUnit(unit).roundToInt(),
+                    symbol
                 )
             )
             Text(stringResource(R.string.rain, day.rainProbability))
@@ -246,7 +330,12 @@ private fun ForecastContent(forecast: Forecast) {
 }
 
 @Composable
-private fun ActionButtons(forecast: Forecast, latitude: Double, longitude: Double) {
+private fun ActionButtons(
+    forecast: Forecast,
+    latitude: Double,
+    longitude: Double,
+    unit: TemperatureUnit
+) {
     val context = LocalContext.current
     var mapMissing by rememberSaveable { mutableStateOf(false) }
 
@@ -255,14 +344,16 @@ private fun ActionButtons(forecast: Forecast, latitude: Double, longitude: Doubl
     val sharedPlace = forecast.place ?: stringResource(R.string.share_my_area)
     val mapLabel = forecast.place ?: stringResource(R.string.my_location)
     val chooserTitle = stringResource(R.string.share_chooser_title)
+    val symbol = stringResource(unit.symbolRes())
     val summary = today?.let {
         stringResource(
             R.string.share_summary,
             sharedPlace,
             stringResource(it.sky.label()),
-            it.maxTemperature.roundToInt(),
-            it.minTemperature.roundToInt(),
-            it.rainProbability
+            it.maxTemperature.inUnit(unit).roundToInt(),
+            it.minTemperature.inUnit(unit).roundToInt(),
+            it.rainProbability,
+            symbol
         )
     }
 

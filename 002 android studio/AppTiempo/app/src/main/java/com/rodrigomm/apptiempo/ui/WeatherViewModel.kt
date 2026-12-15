@@ -2,16 +2,22 @@ package com.rodrigomm.apptiempo.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.rodrigomm.apptiempo.data.UserPreferences
 import com.rodrigomm.apptiempo.data.WeatherException
 import com.rodrigomm.apptiempo.data.WeatherRepository
+import com.rodrigomm.apptiempo.data.model.TemperatureUnit
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class WeatherViewModel(
-    private val repository: WeatherRepository = WeatherRepository()
+    private val repository: WeatherRepository,
+    private val preferences: UserPreferences
 ) : ViewModel() {
 
     // Lugar del que se pide la previsión. Si place es null, es "mi ubicación".
@@ -23,6 +29,13 @@ class WeatherViewModel(
     private val _searchError = MutableStateFlow<SearchError?>(null)
     val searchError: StateFlow<SearchError?> = _searchError.asStateFlow()
 
+    // Unidades elegidas, guardadas en DataStore.
+    val units: StateFlow<TemperatureUnit> = preferences.units.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = TemperatureUnit.CELSIUS
+    )
+
     private var target = Target(MADRID_LATITUDE, MADRID_LONGITUDE, "Madrid")
 
     // Búsqueda a medias: si falla, Reintentar vuelve a buscar la ciudad.
@@ -30,7 +43,32 @@ class WeatherViewModel(
     private var job: Job? = null
 
     init {
-        load()
+        // Al abrir: la última ciudad buscada (o Madrid si no hay ninguna). La ubicación del
+        // usuario no se guarda como preferencia, así que nunca se recupera al arrancar.
+        launchRequest(showLoading = false) {
+            val lastCity = preferences.lastCity.first()
+            if (lastCity != null) {
+                target = Target(lastCity.latitude, lastCity.longitude, lastCity.name)
+            }
+
+            // Si hay una previsión guardada de ese mismo lugar, se muestra al instante.
+            val saved = repository.getSavedForecast()
+            if (saved != null &&
+                saved.latitude == target.latitude &&
+                saved.longitude == target.longitude
+            ) {
+                _uiState.value = WeatherUiState.Success(
+                    saved.forecast,
+                    saved.latitude,
+                    saved.longitude
+                )
+            }
+            fetchForecast()
+        }
+    }
+
+    fun setUnits(unit: TemperatureUnit) {
+        viewModelScope.launch { preferences.setUnits(unit) }
     }
 
     // Sirve para Actualizar y para Reintentar.
@@ -51,6 +89,8 @@ class WeatherViewModel(
             if (city == null) {
                 WeatherUiState.Empty
             } else {
+                // La búsqueda ha tenido éxito: esta es ya la última ciudad.
+                preferences.saveLastCity(city)
                 target = Target(city.latitude, city.longitude, city.name)
                 pendingQuery = null
                 fetchForecast()
@@ -59,6 +99,7 @@ class WeatherViewModel(
     }
 
     // La ubicación la obtiene la pantalla; el ViewModel solo recibe las coordenadas.
+    // No se guarda en las preferencias.
     fun useLocation(latitude: Double, longitude: Double) {
         target = Target(latitude, longitude, null)
         pendingQuery = null
@@ -70,9 +111,12 @@ class WeatherViewModel(
         _searchError.value = null
     }
 
-    private fun launchRequest(block: suspend () -> WeatherUiState) {
+    private fun launchRequest(
+        showLoading: Boolean = true,
+        block: suspend () -> WeatherUiState
+    ) {
         job?.cancel()
-        _uiState.value = WeatherUiState.Loading
+        if (showLoading) _uiState.value = WeatherUiState.Loading
         job = viewModelScope.launch {
             _uiState.value = try {
                 block()
@@ -82,12 +126,23 @@ class WeatherViewModel(
         }
     }
 
+    // Pide la previsión a la red. Si falla y hay una guardada, muestra esa con aviso.
     private suspend fun fetchForecast(): WeatherUiState {
-        val forecast = repository.getForecast(target.latitude, target.longitude, target.place)
-        return if (forecast == null) {
-            WeatherUiState.Empty
-        } else {
-            WeatherUiState.Success(forecast, target.latitude, target.longitude)
+        return try {
+            val forecast = repository.getForecast(target.latitude, target.longitude, target.place)
+            if (forecast == null) {
+                WeatherUiState.Empty
+            } else {
+                WeatherUiState.Success(forecast, target.latitude, target.longitude)
+            }
+        } catch (e: WeatherException) {
+            val saved = repository.getSavedForecast() ?: throw e
+            WeatherUiState.Success(
+                saved.forecast,
+                saved.latitude,
+                saved.longitude,
+                fromCache = true
+            )
         }
     }
 

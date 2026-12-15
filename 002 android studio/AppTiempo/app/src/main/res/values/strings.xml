@@ -5,7 +5,6 @@
     <string name="retry">Retry</string>
     <string name="error_generic">Could not load the forecast.</string>
     <string name="today">Today</string>
-    <string name="temperatures">Max %1$d° · Min %2$d°</string>
     <string name="rain">Chance of rain: %1$d %%</string>
     <string name="sky_sunny">☀️ Sunny</string>
     <string name="sky_partly_cloudy">⛅ Partly cloudy</string>
@@ -32,10 +31,21 @@
     <string name="share_button">Share</string>
     <string name="map_button">View on map</string>
     <string name="share_chooser_title">Share forecast</string>
-    <string name="share_summary">Weather today in %1$s: %2$s, max %3$d°, min %4$d°, chance of rain %5$d %%.</string>
     <string name="share_my_area">my area</string>
     <string name="map_not_available">No map app found on this device.</string>
     <string name="open_settings">Open app settings</string>
     <string name="location_denied_forever">Location permission is blocked. Enable it in the app settings, or search for a city.</string>
     <string name="shake_hint">Shake to refresh</string>
+    <string name="saved_data_notice">Showing saved data. It may be out of date.</string>
+    <string name="enable_rain_alert">Enable rain alert</string>
+    <string name="rain_alert_dialog_title">Rain alerts</string>
+    <string name="rain_alert_dialog_text">AppTiempo can notify you when rain is likely tomorrow, even if the app is closed. To do that it needs permission to show notifications.</string>
+    <string name="rain_alert_denied">Without the permission you will not receive rain alerts.</string>
+    <string name="notification_channel_name">Rain alerts</string>
+    <string name="notification_title">Rain tomorrow</string>
+    <string name="notification_text">Chance of rain tomorrow in %1$s: %2$d %%. Take an umbrella.</string>
+    <string name="temperatures">Max %1$d%3$s · Min %2$d%3$s</string>
+    <string name="share_summary">Weather today in %1$s: %2$s, max %3$d%6$s, min %4$d%6$s, chance of rain %5$d %%.</string>
+    <string name="unit_celsius">°C</string>
+    <string name="unit_fahrenheit">°F</string>
 </resources>
